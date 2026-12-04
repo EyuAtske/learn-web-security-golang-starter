@@ -128,6 +128,18 @@ func (handler *authHandler) Login(responseWriter http.ResponseWriter, request *h
 	if challengeToken != "" {
 		clearTOTPLoginChallengeCookie(responseWriter)
 	}
+	if passwords.NeedsRehash(user.PasswordHash) {
+		updatedHash, err := passwords.Hash(password)
+		if err != nil {
+			handler.internalError(responseWriter, request, err)
+			return
+		}
+		if err := handler.accounts.UpdatePasswordHash(request.Context(), user.ID, updatedHash); err != nil {
+			handler.internalError(responseWriter, request, err)
+			return
+		}
+		user.PasswordHash = updatedHash
+	}
 	http.Redirect(responseWriter, request, returnTo, http.StatusFound)
 }
 
@@ -234,7 +246,7 @@ func parseForm(_ int64, renderer *templates.Renderer) middleware {
 }
 
 func (handler *authHandler) Logout(responseWriter http.ResponseWriter, request *http.Request) {
-	current,found, err  := sessions.Current(request, handler.accounts)
+	current, found, err := sessions.Current(request, handler.accounts)
 	if err != nil {
 		handler.internalError(responseWriter, request, err)
 		return

@@ -264,6 +264,18 @@ func (handler *authHandler) RecoverMFA(responseWriter http.ResponseWriter, reque
 	if challengeToken != "" {
 		clearTOTPLoginChallengeCookie(responseWriter)
 	}
+	if passwords.NeedsRehash(user.PasswordHash) {
+		updatedHash, err := passwords.Hash(password)
+		if err != nil {
+			handler.internalError(responseWriter, request, err)
+			return
+		}
+		if err := handler.accounts.UpdatePasswordHash(request.Context(), user.ID, updatedHash); err != nil {
+			handler.internalError(responseWriter, request, err)
+			return
+		}
+		user.PasswordHash = updatedHash
+	}
 	http.Redirect(responseWriter, request, "/account/totp", http.StatusFound)
 }
 
