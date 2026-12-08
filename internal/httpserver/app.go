@@ -144,10 +144,11 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 	dynamicMux.HandleFunc("GET /products/{id}", storefrontHandler.Product)
 	dynamicMux.HandleFunc("GET /api/account/orders", apiHandler.AccountOrders)
 	dynamicMux.HandleFunc("GET /api/orders/{id}", apiHandler.Order)
-	dynamicMux.Handle("GET /api/products", http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
-		responseWriter.Header().Set("Access-Control-Allow-Origin", "*")
-		apiHandler.Products(responseWriter, request)
-	}))
+	dynamicMux.Handle("GET /api/products", fixedWindowRateLimiter(rateLimitOptions{
+		window:  time.Minute,
+		maximum: 30,
+		key:     clientIPKeyWithTrustedProxies(options.TrustedProxyHops),
+	})(http.HandlerFunc(apiHandler.Products)))
 	dynamicMux.HandleFunc("OPTIONS /api/products", func(responseWriter http.ResponseWriter, _ *http.Request) {
 		responseWriter.Header().Set("Access-Control-Allow-Origin", "*")
 		responseWriter.Header().Set("Access-Control-Allow-Methods", http.MethodGet)
@@ -250,6 +251,7 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 
 	handler := applyMiddleware(
 		mainMux,
+		publicProductsCORS,
 		securityHeaders,
 		cspNonce,
 		recoverPanics(logger, renderer),

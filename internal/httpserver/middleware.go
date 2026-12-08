@@ -116,6 +116,15 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
+func publicProductsCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		if request.Method == http.MethodGet && request.URL.Path == "/api/products" {
+			responseWriter.Header().Set("Access-Control-Allow-Origin", "*")
+		}
+		next.ServeHTTP(responseWriter, request)
+	})
+}
+
 func crossOriginResourcePolicy(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		responseWriter.Header().Set("Cross-Origin-Resource-Policy", "cross-origin")
