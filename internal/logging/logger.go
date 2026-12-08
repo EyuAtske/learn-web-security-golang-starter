@@ -17,12 +17,19 @@ type Logger struct {
 }
 
 var sensitiveFields = map[string]struct{}{
-	"sessionId":   {},
-	"resetToken":  {},
-	"secret":      {},
-	"resetLink":   {},
-	"adminNotes":  {},
-	"storagePath": {},
+	"sessionId":          {},
+	"resetToken":         {},
+	"secret":             {},
+	"resetLink":          {},
+	"adminNotes":         {},
+	"storagePath":        {},
+	"email":              {},
+	"shippingName":       {},
+	"shippingAddress":    {},
+	"shippingCity":       {},
+	"shippingRegion":     {},
+	"shippingPostalCode": {},
+	"originalName":       {},
 }
 
 func Open(filePath string) (*Logger, error) {
@@ -44,6 +51,7 @@ func (logger *Logger) Event(eventName string, fields map[string]any) error {
 	record := map[string]any{
 		"timestamp": logger.now().UTC().Format("2006-01-02T15:04:05.000Z"),
 		"event":     eventName,
+		"email":     logger,
 	}
 	maps.Copy(record, fields)
 
@@ -57,13 +65,13 @@ func (logger *Logger) Event(eventName string, fields map[string]any) error {
 }
 
 func redact(fields map[string]any) map[string]any {
-    redacted := make(map[string]any, len(fields))
-    for name, value := range fields {
-        if _, sensitive := sensitiveFields[name]; sensitive {
-            redacted[name] = "[REDACTED]"
-            continue
-        }
-        redacted[name] = value
-    }
-    return redacted
+	redacted := make(map[string]any, len(fields))
+	for name, value := range fields {
+		if _, sensitive := sensitiveFields[name]; sensitive {
+			redacted[name] = "[REDACTED]"
+			continue
+		}
+		redacted[name] = value
+	}
+	return redacted
 }
