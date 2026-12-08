@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bootdotdev/learn-web-security/internal/accounts"
 	"github.com/bootdotdev/learn-web-security/internal/httpx"
 	"github.com/bootdotdev/learn-web-security/internal/logging"
 	"github.com/bootdotdev/learn-web-security/internal/templates"
@@ -294,6 +295,14 @@ func clientIPKeyWithTrustedProxies(trustedProxyHops int) func(*http.Request) str
 		}
 		return clientIPKey(request)
 	}
+}
+
+func submittedEmailKey(request *http.Request) string {
+	email, err := httpx.FormValue(request, "email")
+	if err != nil {
+		return ""
+	}
+	return accounts.NormalizeEmail(email)
 }
 
 func boolToInt64(value bool) int64 {
