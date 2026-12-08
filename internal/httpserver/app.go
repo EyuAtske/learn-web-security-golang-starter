@@ -33,8 +33,9 @@ import (
 )
 
 const (
-	defaultUploadBytes            = 5 * 1024 * 1024
-	unboundedPublicProductResults = -1
+	defaultUploadBytes              = 5 * 1024 * 1024
+	unboundedPublicProductResults   = -1
+	dynamicTrafficRequestsPerMinute = 100
 )
 
 type Options struct {
@@ -222,6 +223,11 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 
 	dynamicHandler := applyMiddleware(
 		dynamicMux,
+		fixedWindowRateLimiter(rateLimitOptions{
+			window:  time.Minute,
+			maximum: dynamicTrafficRequestsPerMinute,
+			key:     clientIPKeyWithTrustedProxies(options.TrustedProxyHops),
+		}),
 		checkRequestOrigin(options.AppOrigin, renderer),
 	)
 
