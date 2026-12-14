@@ -128,18 +128,29 @@ func (handler *Handler) Products(responseWriter http.ResponseWriter, request *ht
 func (handler *Handler) WarehouseOrders(responseWriter http.ResponseWriter, request *http.Request) {
 	apiKey := request.Header.Get("X-API-Key")
 	key, found, err := handler.apiStore.FindKey(request.Context(), apiKey)
-	if err != nil{
+	if err != nil {
 		handler.internalError(responseWriter, request, err)
 		return
 	}
-	if !found{
+	if !found {
 		httpx.RespondWithJSON(responseWriter, http.StatusUnauthorized, map[string]string{"error": "Invalid API key"})
 		return
 	}
-	if key.Scope != "orders:read"{
+	if key.Scope != "orders:read" {
 		httpx.RespondWithJSON(responseWriter, http.StatusForbidden, map[string]string{"error": "API key scope is not allowed"})
 		return
 	}
+	quota, err := handler.apiStore.ConsumeQuota(request.Context(), key.ID)
+	if err != nil {
+		handler.internalError(responseWriter, request, err)
+		return
+	}
+	SetQuotaHeaders(responseWriter, quota)
+	if !quota.Allowed {
+		RespondWithQuotaExhausted(responseWriter, quota)
+		return
+	}
+	result := ToQuotaResponse(quota)
 	orders, err := handler.orderStore.ListAll(request.Context())
 	if err != nil {
 		handler.internalError(responseWriter, request, err)
@@ -154,6 +165,7 @@ func (handler *Handler) WarehouseOrders(responseWriter http.ResponseWriter, requ
 	httpx.RespondWithJSON(responseWriter, http.StatusOK, map[string]any{
 		"integration": "Warehouse Fulfillment Integration",
 		"orders":      responses,
+		"quota":       result,
 	})
 }
 
