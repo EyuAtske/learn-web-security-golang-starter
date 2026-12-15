@@ -137,6 +137,7 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 		return nil, err
 	}
 	dynamicMux := http.NewServeMux()
+	dynamicMux.HandleFunc("GET /.well-known/security.txt", handleSecurityText)
 	dynamicMux.HandleFunc("GET /{$}", storefrontHandler.Storefront)
 	dynamicMux.Handle("GET /search", SearchThrottle(renderer)(http.HandlerFunc(storefrontHandler.Search)))
 	dynamicMux.HandleFunc("GET /products/{id}", storefrontHandler.Product)
