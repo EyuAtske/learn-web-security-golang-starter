@@ -3,6 +3,7 @@
 package httpserver
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"uuid"
 
 	"github.com/bootdotdev/learn-web-security/internal/accounts"
 	"github.com/bootdotdev/learn-web-security/internal/httpx"
@@ -23,6 +25,7 @@ import (
 )
 
 type middleware func(http.Handler) http.Handler
+type requestIDContextKey struct{}
 
 func applyMiddleware(handler http.Handler, middlewareChain ...middleware) http.Handler {
 	for _, currentMiddleware := range slices.Backward(middlewareChain) {
@@ -339,4 +342,15 @@ func boolToInt64(value bool) int64 {
 		return 1
 	}
 	return 0
+}
+
+func WithRequestID(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reqID := uuid.NewV4()
+
+		w.Header().Set("X-Request-ID", reqID.String())
+
+		ctx := context.WithValue(r.Context(), requestIDContextKey{}, reqID)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
