@@ -11,20 +11,20 @@
 <form method="post" action="/login" class="auth-form">
   <input name="returnTo" type="hidden" value="{{.ReturnTo}}" />
   <label
-    >Email<input
-      name="email"
-      type="email"
-      autocomplete="username"
-      required
-      autofocus
+  >Email<input
+  name="email"
+  type="email"
+  autocomplete="username"
+  required
+  autofocus
   /></label>
   <label
-    >Password<input
-      name="password"
-      type="password"
-      autocomplete="current-password"
-      maxlength="128"
-      required
+  >Password<input
+  name="password"
+  type="password"
+  autocomplete="current-password"
+  maxlength="128"
+  required
   /></label>
   <button type="submit">Log in</button>
 </form>
@@ -36,11 +36,11 @@
 <p class="auth-link">
   <a href="/auth/passkey?returnTo={{urlquery .ReturnTo}}"
     >Sign in with passkey instead</a
-  >.
+    >.
 </p>
 {{template "document-end" .}}{{end}} {{define "signup"}}{{template
-"document-start" .}}
-<nav class="page-nav" aria-label="Primary">
+  "document-start" .}}
+  <nav class="page-nav" aria-label="Primary">
   <a class="brand-link" href="/">Bearly Secure</a>
 </nav>
 <h1 class="auth-heading">Create Account</h1>
@@ -51,10 +51,10 @@
 </div>
 <form method="post" action="/signup" class="auth-form">
   <label
-    >Name<input
-      name="displayName"
-      type="text"
-      autocomplete="name"
+  >Name<input
+  name="displayName"
+  type="text"
+  autocomplete="name"
       required
       autofocus
   /></label>
@@ -62,7 +62,7 @@
     >Email<input name="email" type="email" autocomplete="email" required
   /></label>
   <label
-    >Password<input
+  >Password<input
       name="password"
       type="password"
       autocomplete="new-password"
@@ -71,6 +71,15 @@
       required
   /></label>
   <button type="submit">Create account</button>
+  <label hidden>
+    Leave this field blank
+    <input
+      name="companyWebsite"
+      type="text"
+      tabindex="-1"
+      autocomplete="off"
+    />
+  </label>
 </form>
 <p class="auth-link">Already have an account? <a href="/login">Log in</a>.</p>
 {{template "document-end" .}}{{end}} {{define "bot-blocked"}}{{template
