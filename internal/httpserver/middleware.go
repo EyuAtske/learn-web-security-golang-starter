@@ -133,9 +133,31 @@ func crossOriginResourcePolicy(next http.Handler) http.Handler {
 	})
 }
 
-func LoadShedder(_ int, _ int) func(http.Handler) http.Handler {
+func LoadShedder(maxInFlight int, retryAfterSeconds int) func(http.Handler) http.Handler {
+	if maxInFlight <= 0 {
+		panic("maxInFlight must be positive")
+	}
+	if retryAfterSeconds <= 0 {
+		panic("retryAfterSeconds must be positive")
+	}
+
+	sem := make(chan struct{}, maxInFlight)
+	limitHeader := strconv.Itoa(maxInFlight)
+	retryHeader := strconv.Itoa(retryAfterSeconds)
 	return func(next http.Handler) http.Handler {
-		return next
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("X-In-Flight-Limit", limitHeader)
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+				next.ServeHTTP(w, r)
+			default:
+				w.Header().Set("Retry-After", retryHeader)
+				httpx.RespondWithJSON(w, http.StatusServiceUnavailable, map[string]string{
+					"error": "Service is at capacity",
+				})
+			}
+		})
 	}
 }
 
