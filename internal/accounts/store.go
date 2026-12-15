@@ -242,3 +242,11 @@ func HashSessionToken(token string) string {
 func formatTimestamp(timestamp time.Time) string {
 	return timestamp.UTC().Format("2006-01-02T15:04:05.000Z")
 }
+
+func (store *Store) RevokeAllActiveSessions(ctx context.Context) (int, error){
+	revoked, err := store.queries.RevokeAllActiveSessions(ctx)
+	if err != nil{
+		return 0, fmt.Errorf("acces revoked sessions: %w", err)
+	}
+	return int(revoked), nil
+}
