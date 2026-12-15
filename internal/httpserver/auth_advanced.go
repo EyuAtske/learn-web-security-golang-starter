@@ -132,6 +132,7 @@ func (handler *authHandler) TOTPLogin(responseWriter http.ResponseWriter, reques
 			handler.internalError(responseWriter, request, err)
 			return
 		}
+		handler.recordAuthAlert(request, handler.failedLoginAlerts, user.ID)
 		handler.logAuthenticationEvent(request, "login_attempt", map[string]any{
 			"email":         user.Email,
 			"userId":        user.ID,
@@ -297,6 +298,7 @@ func (handler *authHandler) RequestPasswordReset(responseWriter http.ResponseWri
 		handler.internalError(responseWriter, request, err)
 		return
 	}
+	handler.recordAuthAlert(request, handler.passwordResetAlerts, nullableUserID(user, found))
 	if !found {
 		handler.logAuthenticationEvent(request, "password_reset_request", map[string]any{
 			"email":         email,

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 	"uuid"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/bootdotdev/learn-web-security/internal/botdetection"
 	"github.com/bootdotdev/learn-web-security/internal/httpx"
 	"github.com/bootdotdev/learn-web-security/internal/logging"
+	"github.com/bootdotdev/learn-web-security/internal/observability"
 	"github.com/bootdotdev/learn-web-security/internal/templates"
 )
 
@@ -31,24 +33,28 @@ type authPage struct {
 }
 
 type authHandler struct {
-	accounts         *accounts.Store
-	renderer         *templates.Renderer
-	logger           *logging.Logger
-	mfa              *mfa.Store
-	passwordResets   *passwordreset.Store
-	appOrigin        string
-	trustedProxyHops int
+	accounts            *accounts.Store
+	renderer            *templates.Renderer
+	logger              *logging.Logger
+	mfa                 *mfa.Store
+	passwordResets      *passwordreset.Store
+	failedLoginAlerts   *observability.AuthAlertThreshold
+	passwordResetAlerts *observability.AuthAlertThreshold
+	appOrigin           string
+	trustedProxyHops    int
 }
 
 func newAuthHandler(accountStore *accounts.Store, trustedProxyHops int, mfaStore *mfa.Store, passwordResetStore *passwordreset.Store, renderer *templates.Renderer, logger *logging.Logger, appOrigin string) *authHandler {
 	return &authHandler{
-		accounts:         accountStore,
-		renderer:         renderer,
-		logger:           logger,
-		mfa:              mfaStore,
-		passwordResets:   passwordResetStore,
-		appOrigin:        appOrigin,
-		trustedProxyHops: trustedProxyHops,
+		accounts:            accountStore,
+		renderer:            renderer,
+		logger:              logger,
+		mfa:                 mfaStore,
+		passwordResets:      passwordResetStore,
+		failedLoginAlerts:   observability.NewAuthAlertThreshold("failed_logins", 3, 5*time.Minute, logger),
+		passwordResetAlerts: observability.NewAuthAlertThreshold("password_reset_requests", 3, 10*time.Minute, logger),
+		appOrigin:           appOrigin,
+		trustedProxyHops:    trustedProxyHops,
 	}
 }
 
@@ -88,6 +94,7 @@ func (handler *authHandler) Login(responseWriter http.ResponseWriter, request *h
 		return
 	}
 	if !found || !passwords.Verify(password, user.PasswordHash) {
+		handler.recordAuthAlert(request, handler.failedLoginAlerts, nullableUserID(user, found))
 		handler.logAuthenticationEvent(request, "login_attempt", map[string]any{
 			"email":         email,
 			"success":       false,
@@ -323,6 +330,15 @@ func (handler *authHandler) logAuthenticationEvent(request *http.Request, eventN
 		eventFields["outcome"] = "failure"
 	}
 	_ = handler.logger.Event(eventName, eventFields)
+}
+
+func (handler *authHandler) recordAuthAlert(request *http.Request, threshold *observability.AuthAlertThreshold, userID any) {
+	requestID, _ := request.Context().Value(requestIDContextKey{}).(uuid.UUID)
+	threshold.Record(
+		requestID,
+		clientIPKeyWithTrustedProxies(handler.trustedProxyHops)(request),
+		userID,
+	)
 }
 
 func safeReturnTo(value string) string {
